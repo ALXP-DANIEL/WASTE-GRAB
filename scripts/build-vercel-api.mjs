@@ -4,7 +4,7 @@ import { fileURLToPath } from "node:url";
 import { build } from "esbuild";
 
 const rootDir = resolve(dirname(fileURLToPath(import.meta.url)), "..");
-const outfile = resolve(rootDir, "api/index.mjs");
+const outfile = resolve(rootDir, "dist/vercel-api/index.mjs");
 
 mkdirSync(dirname(outfile), { recursive: true });
 
