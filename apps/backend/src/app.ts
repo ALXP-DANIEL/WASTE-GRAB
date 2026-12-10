@@ -17,7 +17,17 @@ const app = express();
 app.use(express.json());
 
 app.use((req: Request, res: Response, next: NextFunction) => {
-  res.setHeader("Access-Control-Allow-Origin", config.corsOrigin);
+  const origin = req.headers.origin;
+  const host = req.headers.host;
+  const isSameHost =
+    Boolean(origin && host) &&
+    (origin === `https://${host}` || origin === `http://${host}`);
+  const allowedOrigin =
+    origin && (config.corsOrigins.includes(origin) || isSameHost)
+      ? origin
+      : config.corsOrigin;
+
+  res.setHeader("Access-Control-Allow-Origin", allowedOrigin);
   res.setHeader("Vary", "Origin");
   res.setHeader("Access-Control-Allow-Credentials", "true");
   res.setHeader(

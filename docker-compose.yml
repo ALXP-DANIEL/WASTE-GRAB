@@ -1,17 +1,16 @@
 services:
   database:
-    image: mariadb:11
+    image: postgres:16-alpine
     environment:
-      MYSQL_DATABASE: wastegrab
-      MYSQL_USER: wastegrab
-      MYSQL_PASSWORD: wastegrab
-      MYSQL_ROOT_PASSWORD: wastegrab-root
+      POSTGRES_DB: wastegrab
+      POSTGRES_USER: wastegrab
+      POSTGRES_PASSWORD: wastegrab
     ports:
-      - "${DATABASE_PORT:-3307}:3306"
+      - "${DATABASE_PORT:-5432}:5432"
     volumes:
-      - wastegrab-db:/var/lib/mysql
+      - wastegrab-db:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ["CMD-SHELL", "pg_isready -U wastegrab -d wastegrab"]
       interval: 10s
       timeout: 5s
       retries: 8
@@ -22,11 +21,11 @@ services:
       dockerfile: Dockerfile
       target: backend
       args:
-        DATABASE_URL: ${DOCKER_DATABASE_URL:-mysql://wastegrab:wastegrab@database:3306/wastegrab}
+        DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://wastegrab:wastegrab@database:5432/wastegrab}
     environment:
       PORT: ${PORT:-3000}
       CORS_ORIGIN: ${DOCKER_CORS_ORIGIN:-http://localhost:8080}
-      DATABASE_URL: ${DOCKER_DATABASE_URL:-mysql://wastegrab:wastegrab@database:3306/wastegrab}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://wastegrab:wastegrab@database:5432/wastegrab}
       AUTH_SECRET: ${AUTH_SECRET:-change-me-in-production}
       AUTH_COOKIE_SECURE: "false"
       GOOGLE_MAPS_API_KEY: ${GOOGLE_MAPS_API_KEY:-}
@@ -42,10 +41,10 @@ services:
       dockerfile: Dockerfile
       target: backend-build
       args:
-        DATABASE_URL: ${DOCKER_DATABASE_URL:-mysql://wastegrab:wastegrab@database:3306/wastegrab}
+        DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://wastegrab:wastegrab@database:5432/wastegrab}
     command: npx nx run backend:db:push
     environment:
-      DATABASE_URL: ${DOCKER_DATABASE_URL:-mysql://wastegrab:wastegrab@database:3306/wastegrab}
+      DATABASE_URL: ${DOCKER_DATABASE_URL:-postgresql://wastegrab:wastegrab@database:5432/wastegrab}
     depends_on:
       database:
         condition: service_healthy

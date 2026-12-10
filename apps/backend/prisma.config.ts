@@ -5,7 +5,7 @@ import { config as loadEnv } from "dotenv";
 import { defineConfig } from "prisma/config";
 
 const workspaceRoot = resolve(dirname(fileURLToPath(import.meta.url)), "../..");
-const defaultDatabaseUrl = "mysql://root:Victor_Root@localhost:3306/wastegrab_d";
+const defaultDatabaseUrl = "postgresql://postgres:postgres@localhost:5432/wastegrab";
 
 for (const envPath of [
   resolve(workspaceRoot, ".env.local"),
@@ -22,6 +22,10 @@ export default defineConfig({
     path: "prisma/migrations",
   },
   datasource: {
-    url: process.env.DATABASE_URL ?? defaultDatabaseUrl,
+    url:
+      process.env.DATABASE_URL ??
+      process.env.POSTGRES_PRISMA_URL ??
+      process.env.POSTGRES_URL ??
+      defaultDatabaseUrl,
   },
 });

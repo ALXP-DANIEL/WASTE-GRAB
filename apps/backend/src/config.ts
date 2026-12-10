@@ -12,7 +12,10 @@ for (const envPath of [
 }
 
 const port = Number(process.env.PORT || 3000);
-const databaseUrl = process.env.DATABASE_URL;
+const databaseUrl =
+  process.env.DATABASE_URL ||
+  process.env.POSTGRES_PRISMA_URL ||
+  process.env.POSTGRES_URL;
 const isProduction = process.env.NODE_ENV === "production";
 const authSecret = process.env.AUTH_SECRET?.trim() || (
   isProduction ? "" : "wastegrab-dev-auth-secret"
@@ -49,9 +52,19 @@ if (!authSecret) {
   throw new Error("AUTH_SECRET is required in production.");
 }
 
+const rawCorsOrigins = (process.env.CORS_ORIGIN || "http://localhost:4200")
+  .split(",")
+  .map((origin) => origin.trim())
+  .filter(Boolean);
+
+if (process.env.VERCEL_URL) {
+  rawCorsOrigins.push(`https://${process.env.VERCEL_URL}`);
+}
+
 export const config = {
   port,
-  corsOrigin: process.env.CORS_ORIGIN || "http://localhost:4200",
+  corsOrigin: rawCorsOrigins[0] || "http://localhost:4200",
+  corsOrigins: Array.from(new Set(rawCorsOrigins)),
   databaseUrl,
   authSecret,
   googleMapsApiKey,

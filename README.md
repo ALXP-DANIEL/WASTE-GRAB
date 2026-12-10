@@ -51,7 +51,7 @@ The system includes AI-assisted waste analysis through Roboflow. Customers can u
 - Node.js
 - Express.js
 - Prisma 7
-- MySQL/MariaDB
+- PostgreSQL (Neon / Supabase)
 - REST API
 - Cookie-based authentication
 
@@ -86,7 +86,7 @@ The system includes AI-assisted waste analysis through Roboflow. Customers can u
 
 - Nx monorepo
 - Docker and Docker Compose
-- Railway deployment workflow
+- Vercel free-tier deployment (Angular SPA + Express serverless `/api`)
 - GHCR container image publishing
 - Graphify knowledge graph tooling for codebase analysis
 
@@ -200,7 +200,7 @@ npm run docker:up
 
 Docker Compose starts:
 
-- MariaDB
+- PostgreSQL
 - A migration/sync container that runs `backend:db:push`
 - Backend API
 - Frontend served by Nginx
@@ -258,19 +258,14 @@ WEB_PUSH_PRIVATE_KEY
 WEB_PUSH_SUBJECT
 ```
 
-## Deployment Notes
+## Deployment Notes (Free Tier on Vercel)
 
-The repository includes Docker targets for frontend and backend builds. GitHub Actions includes workflows for CI, GHCR image publishing, and Railway redeployment.
+WasteGrab deploys as a single Vercel project (static Angular SPA + Express serverless `/api` function) with a free PostgreSQL database (Neon or Supabase Postgres) and Supabase Storage.
 
-For production-style deployments, configure secure values for:
-
-- `DATABASE_URL`
-- `AUTH_SECRET`
-- Supabase credentials
-- Roboflow API key
-- Google Maps API key
-- Web Push VAPID keys
-- CORS and cookie security settings
+1. Import the repository into Vercel (auto-detected via `vercel.json`).
+2. Attach a free PostgreSQL database (Neon or Supabase) and set `DATABASE_URL` (or `POSTGRES_PRISMA_URL`) plus `AUTH_SECRET`, `SUPABASE_URL`, `SUPABASE_SERVICE_ROLE_KEY`, `ROBOFLOW_API_KEY`, `GOOGLE_MAPS_API_KEY`, and `WEB_PUSH_*` in Vercel Environment Variables.
+3. Push the Prisma schema once against your production database: `DATABASE_URL="..." npm run db:push`.
+4. Deploy — Vercel runs `npm run vercel:build` and serves both the Angular frontend and `/api/*` from the same origin.
 
 ## Codebase Analysis
 

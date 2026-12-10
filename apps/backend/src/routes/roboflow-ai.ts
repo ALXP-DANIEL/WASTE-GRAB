@@ -1,6 +1,5 @@
 import express, { type Request, type Response } from 'express';
 import multer from 'multer';
-import { promises as fs } from 'fs';
 import axios from 'axios';
 import sharp from 'sharp';
 import type { AnalyzeImageResponse, DetectedWasteCategory } from '@wastegrab/shared';
@@ -23,7 +22,7 @@ function normalizeCategoryName(value: string): string {
 const router = express.Router();
 
 const upload = multer({
-  dest: 'uploads/',
+  storage: multer.memoryStorage(),
   limits: {
     fileSize: 5 * 1024 * 1024,
     files: 5,
@@ -45,10 +44,9 @@ router.post(
 
   async (req: Request, res: Response) => {
     const uploadedFiles = Array.isArray(req.files) ? req.files : [];
-    const imagePaths = uploadedFiles.map((file) => file.path);
 
     try {
-      if (!imagePaths.length) {
+      if (!uploadedFiles.length) {
         return res.status(400).json({
           success: false,
           error: 'No image files uploaded',
@@ -103,8 +101,8 @@ router.post(
       );
       const analyzedImages: AnalyzeImageResponse['result']['images'] = [];
 
-      for (const [index, imagePath] of imagePaths.entries()) {
-        const image = await sharp(imagePath)
+      for (const [index, file] of uploadedFiles.entries()) {
+        const image = await sharp(file.buffer)
           .rotate()
           .jpeg({ quality: 90 })
           .toBuffer()
@@ -241,8 +239,6 @@ router.post(
         success: false,
         error: err instanceof Error ? err.message : String(err),
       });
-    } finally {
-      await Promise.all(imagePaths.map((imagePath) => fs.unlink(imagePath).catch(() => undefined)));
     }
 });
 

@@ -18,6 +18,8 @@ export function registerNotificationStream(userId: string, res: Response): () =>
     res.write(": ping\n\n");
   }, 25000);
 
+  let serverlessTimer: ReturnType<typeof setTimeout> | undefined;
+
   const client: NotificationStreamClient = {
     write: (event, data = {}) => {
       res.write(`event: ${event}\n`);
@@ -25,6 +27,9 @@ export function registerNotificationStream(userId: string, res: Response): () =>
     },
     close: () => {
       clearInterval(heartbeat);
+      if (serverlessTimer) {
+        clearTimeout(serverlessTimer);
+      }
       res.end();
     },
   };
@@ -36,10 +41,19 @@ export function registerNotificationStream(userId: string, res: Response): () =>
   }
 
   clients.add(client);
+  if (process.env.VERCEL === "1") {
+    res.write("retry: 5000\n\n");
+    serverlessTimer = setTimeout(() => {
+      client.close();
+    }, 20000);
+  }
   client.write("ready");
 
   return () => {
     clearInterval(heartbeat);
+    if (serverlessTimer) {
+      clearTimeout(serverlessTimer);
+    }
     clients?.delete(client);
     if (clients?.size === 0) {
       clientsByUserId.delete(userId);

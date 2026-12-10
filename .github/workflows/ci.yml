@@ -16,8 +16,6 @@ permissions:
 
 env:
   NODE_VERSION: 24
-  RAILWAY_BACKEND_URL: https://api.wastegrab.alifdaniel.dpdns.org
-  RAILWAY_FRONTEND_URL: https://wastegrab.alifdaniel.dpdns.org
 
 jobs:
   shared-types-check:
@@ -44,7 +42,7 @@ jobs:
     runs-on: ubuntu-latest
     needs: shared-types-check
     env:
-      DATABASE_URL: mysql://wastegrab:wastegrab@localhost:3306/wastegrab
+      DATABASE_URL: postgresql://wastegrab:wastegrab@localhost:5432/wastegrab
     steps:
       - uses: actions/checkout@v6
         with:
@@ -88,21 +86,20 @@ jobs:
       - backend-check
       - frontend-check
     env:
-      DATABASE_URL: mysql://wastegrab:wastegrab@127.0.0.1:3306/wastegrab
+      DATABASE_URL: postgresql://wastegrab:wastegrab@127.0.0.1:5432/wastegrab
       BASE_URL: http://localhost:4200
       API_BASE_URL: http://127.0.0.1:3000
     services:
       database:
-        image: mariadb:11
+        image: postgres:16-alpine
         env:
-          MARIADB_DATABASE: wastegrab
-          MARIADB_USER: wastegrab
-          MARIADB_PASSWORD: wastegrab
-          MARIADB_ROOT_PASSWORD: root
+          POSTGRES_DB: wastegrab
+          POSTGRES_USER: wastegrab
+          POSTGRES_PASSWORD: wastegrab
         ports:
-          - 3306:3306
+          - 5432:5432
         options: >-
-          --health-cmd "healthcheck.sh --connect --innodb_initialized"
+          --health-cmd "pg_isready -U wastegrab -d wastegrab"
           --health-interval 10s
           --health-timeout 5s
           --health-retries 10
@@ -212,232 +209,25 @@ jobs:
             echo "GitHub Pages publishing is optional. Enable Pages in repository settings to publish the report URL." >> "$GITHUB_STEP_SUMMARY"
           fi
 
-  backend-image:
-    name: Backend Docker image
+  vercel-build-check:
+    name: Vercel build check
     runs-on: ubuntu-latest
     needs: e2e-check
+    env:
+      DATABASE_URL: postgresql://wastegrab:wastegrab@localhost:5432/wastegrab
     steps:
       - uses: actions/checkout@v6
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Set image name
-        id: image
-        shell: bash
-        run: |
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          repo="$(echo "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')"
-          echo "name=ghcr.io/${owner}/${repo}-backend" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4
+      - uses: actions/setup-node@v6
         with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
+          node-version: ${{ env.NODE_VERSION }}
+          cache: npm
 
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=main,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=sha,prefix=sha-
-            type=ref,event=pr
-
-      - name: Build and optionally push image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile
-          target: backend
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=backend
-          cache-to: type=gha,mode=max,scope=backend
-          build-args: |
-            DATABASE_URL=mysql://wastegrab:wastegrab@database:3306/wastegrab
-
-      - name: Redeploy backend on Railway
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          RAILWAY_TOKEN: ${{ secrets['RAILWAY_TOKEN'] }}
-          RAILWAY_SERVICE: ${{ secrets['RAILWAY_BACKEND_SERVICE'] }}
-        shell: bash
+      - run: npm ci
+      - run: npm run vercel:build
+      - name: Verify Vercel outputs
         run: |
-          if [ -z "$RAILWAY_TOKEN" ] || [ -z "$RAILWAY_SERVICE" ]; then
-            echo "Railway backend redeploy skipped. Set RAILWAY_TOKEN and RAILWAY_BACKEND_SERVICE to enable it."
-            exit 0
-          fi
-
-          npm exec --yes --package=@railway/cli -- railway redeploy --service "$RAILWAY_SERVICE" --yes
-
-      - name: Record backend deployment
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
-        shell: bash
-        run: |
-          image_tag="$(printf '%s\n' "$IMAGE_TAGS" | head -n 1)"
-          short_sha="${GITHUB_SHA::7}"
-          commit_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
-          deployment_id="$(
-            jq -n \
-              --arg ref "$GITHUB_SHA" \
-              --arg environment "backend / production" \
-              --arg description "Backend image published from $short_sha and Railway redeploy requested" \
-              --arg commit_url "$commit_url" \
-              --arg short_sha "$short_sha" \
-              '{
-                ref: $ref,
-                environment: $environment,
-                description: $description,
-                payload: {
-                  commit_url: $commit_url,
-                  short_sha: $short_sha
-                },
-                auto_merge: false,
-                required_contexts: [],
-                production_environment: true
-              }' |
-              gh api "repos/$GITHUB_REPOSITORY/deployments" --method POST --input - --jq '.id'
-          )"
-
-          jq -n \
-            --arg state "success" \
-            --arg environment_url "$RAILWAY_BACKEND_URL" \
-            --arg log_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg description "Published $image_tag from $short_sha" \
-            '{
-              state: $state,
-              environment_url: $environment_url,
-              log_url: $log_url,
-              description: $description
-            }' |
-            gh api "repos/$GITHUB_REPOSITORY/deployments/$deployment_id/statuses" --method POST --input -
-
-  frontend-image:
-    name: Frontend Docker image
-    runs-on: ubuntu-latest
-    needs: e2e-check
-    steps:
-      - uses: actions/checkout@v6
-      - uses: docker/setup-buildx-action@v4
-
-      - name: Set image name
-        id: image
-        shell: bash
-        run: |
-          owner="$(echo "${GITHUB_REPOSITORY_OWNER}" | tr '[:upper:]' '[:lower:]')"
-          repo="$(echo "${GITHUB_REPOSITORY#*/}" | tr '[:upper:]' '[:lower:]')"
-          echo "name=ghcr.io/${owner}/${repo}-frontend" >> "$GITHUB_OUTPUT"
-
-      - name: Log in to GHCR
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        uses: docker/login-action@v4
-        with:
-          registry: ghcr.io
-          username: ${{ github.actor }}
-          password: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Extract Docker metadata
-        id: meta
-        uses: docker/metadata-action@v6
-        with:
-          images: ${{ steps.image.outputs.name }}
-          tags: |
-            type=raw,value=main,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=raw,value=latest,enable=${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-            type=sha,prefix=sha-
-            type=ref,event=pr
-
-      - name: Validate production API URL
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          FRONTEND_API_BASE_URL: ${{ vars.FRONTEND_API_BASE_URL }}
-        shell: bash
-        run: |
-          if [ -z "$FRONTEND_API_BASE_URL" ]; then
-            echo "Set the FRONTEND_API_BASE_URL repository variable before publishing frontend images."
-            exit 1
-          fi
-
-      - name: Build and optionally push image
-        uses: docker/build-push-action@v7
-        with:
-          context: .
-          file: Dockerfile
-          target: frontend
-          push: ${{ github.event_name == 'push' && github.ref == 'refs/heads/main' }}
-          tags: ${{ steps.meta.outputs.tags }}
-          labels: ${{ steps.meta.outputs.labels }}
-          cache-from: type=gha,scope=frontend
-          cache-to: type=gha,mode=max,scope=frontend
-          build-args: |
-            API_BASE_URL=${{ vars.FRONTEND_API_BASE_URL || '/api' }}
-
-      - name: Redeploy frontend on Railway
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          RAILWAY_TOKEN: ${{ secrets['RAILWAY_TOKEN'] }}
-          RAILWAY_SERVICE: ${{ secrets['RAILWAY_FRONTEND_SERVICE'] }}
-        shell: bash
-        run: |
-          if [ -z "$RAILWAY_TOKEN" ] || [ -z "$RAILWAY_SERVICE" ]; then
-            echo "Railway frontend redeploy skipped. Set RAILWAY_TOKEN and RAILWAY_FRONTEND_SERVICE to enable it."
-            exit 0
-          fi
-
-          npm exec --yes --package=@railway/cli -- railway redeploy --service "$RAILWAY_SERVICE" --yes
-
-      - name: Record frontend deployment
-        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-        env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-          IMAGE_TAGS: ${{ steps.meta.outputs.tags }}
-        shell: bash
-        run: |
-          image_tag="$(printf '%s\n' "$IMAGE_TAGS" | head -n 1)"
-          short_sha="${GITHUB_SHA::7}"
-          commit_url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/commit/$GITHUB_SHA"
-          deployment_id="$(
-            jq -n \
-              --arg ref "$GITHUB_SHA" \
-              --arg environment "frontend / production" \
-              --arg description "Frontend image published from $short_sha and Railway redeploy requested" \
-              --arg commit_url "$commit_url" \
-              --arg short_sha "$short_sha" \
-              '{
-                ref: $ref,
-                environment: $environment,
-                description: $description,
-                payload: {
-                  commit_url: $commit_url,
-                  short_sha: $short_sha
-                },
-                auto_merge: false,
-                required_contexts: [],
-                production_environment: true
-              }' |
-              gh api "repos/$GITHUB_REPOSITORY/deployments" --method POST --input - --jq '.id'
-          )"
-
-          jq -n \
-            --arg state "success" \
-            --arg environment_url "$RAILWAY_FRONTEND_URL" \
-            --arg log_url "$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID" \
-            --arg description "Published $image_tag from $short_sha" \
-            '{
-              state: $state,
-              environment_url: $environment_url,
-              log_url: $log_url,
-              description: $description
-            }' |
-            gh api "repos/$GITHUB_REPOSITORY/deployments/$deployment_id/statuses" --method POST --input -
+          test -f dist/apps/frontend/browser/index.html
+          test -f api/index.mjs
 
   notify-whatsapp-unofficial:
     name: Notify WhatsApp Group
@@ -448,8 +238,7 @@ jobs:
       - backend-check
       - frontend-check
       - e2e-check
-      - backend-image
-      - frontend-image
+      - vercel-build-check
 
     if: ${{ always() && (github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository) }}
 
@@ -477,8 +266,7 @@ jobs:
       BACKEND_CHECK_RESULT: ${{ needs.backend-check.result }}
       FRONTEND_CHECK_RESULT: ${{ needs.frontend-check.result }}
       E2E_CHECK_RESULT: ${{ needs.e2e-check.result }}
-      BACKEND_IMAGE_RESULT: ${{ needs.backend-image.result }}
-      FRONTEND_IMAGE_RESULT: ${{ needs.frontend-image.result }}
+      VERCEL_BUILD_RESULT: ${{ needs.vercel-build-check.result }}
 
     steps:
       - name: Send WhatsApp group notification
@@ -518,8 +306,7 @@ jobs:
               "Backend checks": os.getenv("BACKEND_CHECK_RESULT", "unknown"),
               "Frontend checks": os.getenv("FRONTEND_CHECK_RESULT", "unknown"),
               "E2E checks": os.getenv("E2E_CHECK_RESULT", "unknown"),
-              "Backend image/deploy": os.getenv("BACKEND_IMAGE_RESULT", "unknown"),
-              "Frontend image/deploy": os.getenv("FRONTEND_IMAGE_RESULT", "unknown"),
+              "Vercel build": os.getenv("VERCEL_BUILD_RESULT", "unknown"),
           }
 
           failed_jobs = [

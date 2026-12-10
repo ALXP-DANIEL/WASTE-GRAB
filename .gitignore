@@ -72,3 +72,6 @@ apps/backend/src/generated/prisma/
 
 # Supabase local link/cache
 supabase/.temp/
+
+# Vercel generated API bundle
+/api/index.mjs
