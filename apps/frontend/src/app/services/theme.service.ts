@@ -8,12 +8,7 @@ export class ThemeService {
 
   isDark(): boolean {
     try {
-      const stored = localStorage.getItem(STORAGE_KEY);
-      if (stored === 'dark') return true;
-      if (stored === 'light') return false;
-      if (typeof window === 'undefined') return false;
-      const mq = window.matchMedia ? window.matchMedia('(prefers-color-scheme: dark)') : null;
-      return !!mq?.matches;
+      return localStorage.getItem(STORAGE_KEY) === 'dark';
     } catch {
       return false;
     }

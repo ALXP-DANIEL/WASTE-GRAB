@@ -12,12 +12,7 @@
       (function () {
         try {
           var theme = localStorage.getItem('wastegrab-theme');
-          if (
-            theme === 'dark' ||
-            (!theme &&
-              window.matchMedia &&
-              window.matchMedia('(prefers-color-scheme: dark)').matches)
-          ) {
+          if (theme === 'dark') {
             document.documentElement.classList.add('dark');
           }
         } catch (e) {
