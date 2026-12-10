@@ -4,11 +4,13 @@
   "type": "Full-Stack Web App",
   "category": "Recycling Platform",
   "summary": "A smart recycling pickup and rewards platform connecting customers, collectors, and administrators through AI-assisted classification, live operations, routing, achievements, and incentives.",
-  "overview": "WasteGrab is an Nx monorepo with an Angular 21 frontend, Express API, Prisma 7 data layer, and shared TypeScript domain library. Customers create pickups with multiple images, saved addresses, Roboflow-assisted material estimates, lifecycle tracking, achievements, a recycling leaderboard, reward points, and voucher redemption. Collectors discover and accept work, manage assigned stops, view MapLibre and OSRM route guidance, update arrival and completion states, and verify actual weight. Administrators manage users, collectors, requests, material categories, collection locations, vouchers, achievements, notification campaigns, and authentication artwork. Supabase stores public media, Server-Sent Events and Web Push deliver updates, and Docker, Railway, GHCR, GitHub Actions, Playwright, and Vitest support delivery and testing.",
+  "overview": "WasteGrab is an Nx monorepo with an Angular 21 frontend, Express API, Prisma 7 data layer, and shared TypeScript domain library. Customers create pickups with multiple images, saved addresses, Roboflow-assisted material estimates, lifecycle tracking, achievements, a recycling leaderboard, reward points, and voucher redemption. Collectors discover and accept work, manage assigned stops, view MapLibre and OSRM route guidance, update arrival and completion states, and verify actual weight. Administrators manage users, collectors, requests, material categories, collection locations, vouchers, achievements, notification campaigns, and authentication artwork. Supabase PostgreSQL and Storage power persistence and media, Server-Sent Events and Web Push deliver updates, and Vercel, Docker, GitHub Actions, Playwright, and Vitest support delivery and testing.",
   "year": "2026",
   "spotlight": true,
-  "thumbnail": "./metadata/picture/thumbnail.png",
-  "spotlightImage": "./metadata/picture/thumbnail.png",
+  "thumbnail": "./metadata/picture/cover-thumbnail-safe.jpeg",
+  "spotlightImage": "./metadata/picture/cover-spotlight-safe.jpeg",
+  "profileImage": "./metadata/picture/profile-cover-v2.jpeg",
+  "profileSummary": "Smart recycling pickup & rewards.",
   "techStack": [
     "Angular 21",
     "TypeScript",
@@ -16,8 +18,7 @@
     "Node.js",
     "Express.js",
     "Prisma 7",
-    "MySQL",
-    "MariaDB",
+    "PostgreSQL",
     "Roboflow API",
     "Supabase Storage",
     "MapLibre GL",
@@ -26,19 +27,18 @@
     "Server-Sent Events",
     "Web Push",
     "Nx",
+    "Vercel",
     "Docker",
-    "GitHub Actions",
-    "Railway",
-    "GHCR"
+    "GitHub Actions"
   ],
   "highlights": [
-    "Full-stack recycling pickup and rewards platform for customers, collectors, and admins (Angular 21, Express, Prisma, MySQL/MariaDB).",
+    "Full-stack recycling pickup and rewards platform for customers, collectors, and admins (Angular 21, Express, Prisma 7, PostgreSQL).",
     "Customer journeys cover multi-image pickup requests, saved addresses, AI-assisted estimates, status history, achievements, leaderboards, points, and vouchers.",
     "Roboflow suggests material category, weight, and reward value before submission while keeping the estimate manually adjustable.",
     "Collector operations include available and assigned jobs, distance-aware views, MapLibre and OSRM multi-stop routing, lifecycle updates, and final-weight verification.",
     "Admin modules manage users, collectors, pickups, material categories, collection locations, vouchers, achievements, auth slides, and notification campaigns.",
     "Supabase-backed media, in-app notifications, Server-Sent Events, Web Push, and a points ledger connect operational updates to customer rewards.",
-    "Nx, shared TypeScript contracts, Docker, GitHub Actions, GHCR, Railway, Playwright, and Vitest support the monorepo delivery pipeline."
+    "Nx, shared TypeScript contracts, Vercel serverless API, Docker, GitHub Actions, Playwright, and Vitest support the monorepo delivery pipeline."
   ],
   "previewImages": [
     {
@@ -55,6 +55,7 @@
     }
   ],
   "actions": {
+    "open": "https://wastegrab.alifdaniel.dpdns.org",
     "github": "https://github.com/ALXP-DANIEL/WASTE-GRAB"
   }
 }
