@@ -259,6 +259,18 @@ export class AuthPage implements OnInit, OnDestroy {
     this.error.set('');
   }
 
+  protected readonly demoAccounts = [
+    { label: 'Customer', email: 'customer@test.com', password: 'ADae21!!' },
+    { label: 'Collector', email: 'collector@test.com', password: 'ADae21!!' },
+    { label: 'Admin', email: 'admin@test.com', password: 'ADae21!!' },
+  ] as const;
+
+  protected loginAsDemo(email: string, password: string): void {
+    if (this.isSubmitting()) return;
+    this.loginForm.setValue({ email, password });
+    this.submitLogin();
+  }
+
   protected submitLogin(): void {
     if (this.loginForm.invalid || this.isSubmitting()) {
       this.loginForm.markAllAsTouched();

@@ -5,9 +5,7 @@
       <!-- Header -->
       <div class="text-center">
         <h1 class="text-2xl font-bold tracking-tight sm:text-3xl text-primary">
-        <h1 class="text-2xl font-bold tracking-tight sm:text-3xl text-primary">
           @if (mode() === 'login') { Welcome back } @else { Create account }
-        </h1> 
         </h1> 
         <p class="mt-2 text-sm text-muted-foreground sm:text-base">
           @if (mode() === 'login') { Sign in to your account to continue } @else
@@ -82,6 +80,27 @@
           >
             @if (isSubmitting()) { Signing in... } @else { Sign in }
           </button>
+
+          <!-- Quick Demo Access -->
+          <div class="border-t border-border pt-4">
+            <p class="mb-2 text-center text-xs font-medium text-muted-foreground">
+              Quick demo login
+            </p>
+            <div class="grid grid-cols-3 gap-2">
+              @for (demo of demoAccounts; track demo.email) {
+              <button
+                type="button"
+                z-button
+                zType="outline"
+                class="w-full text-xs"
+                [zDisabled]="isSubmitting()"
+                (click)="loginAsDemo(demo.email, demo.password)"
+              >
+                {{ demo.label }}
+              </button>
+              }
+            </div>
+          </div>
         </form>
       </z-card>
 

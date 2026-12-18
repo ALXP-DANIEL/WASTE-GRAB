@@ -43,11 +43,42 @@ type AddressComponents = {
   postalCode: string;
 };
 
+type NominatimSearchResult = {
+  osm_type?: "node" | "way" | "relation";
+  osm_id?: number;
+  display_name?: string;
+  name?: string;
+  lat?: string;
+  lon?: string;
+  address?: {
+    house_number?: string;
+    road?: string;
+    building?: string;
+    amenity?: string;
+    suburb?: string;
+    city?: string;
+    town?: string;
+    village?: string;
+    county?: string;
+    state?: string;
+    postcode?: string;
+  };
+};
+
+const NOMINATIM_HEADERS = {
+  "User-Agent": "WasteGrab/1.0 (https://wastegrab.alifdaniel.dpdns.org)",
+  Accept: "application/json",
+};
+
 export async function autocompletePlaces(input: string, country: string): Promise<PlacePrediction[]> {
   const trimmedInput = input.trim();
 
   if (trimmedInput.length < 2) {
     return [];
+  }
+
+  if (!config.googleMapsApiKey) {
+    return autocompleteWithNominatim(trimmedInput, country);
   }
 
   const url = new URL("https://maps.googleapis.com/maps/api/place/autocomplete/json");
@@ -79,6 +110,10 @@ export async function getPlaceDetails(placeId: string): Promise<GooglePlaceSelec
     throw new Error("placeId is required.");
   }
 
+  if (normalizedPlaceId.startsWith("osm:") || !config.googleMapsApiKey) {
+    return getPlaceDetailsWithNominatim(normalizedPlaceId);
+  }
+
   const url = new URL("https://maps.googleapis.com/maps/api/place/details/json");
   url.searchParams.set("place_id", normalizedPlaceId);
   url.searchParams.set("fields", "address_component,formatted_address,geometry,name,place_id");
@@ -92,6 +127,92 @@ export async function getPlaceDetails(placeId: string): Promise<GooglePlaceSelec
   }
 
   return toPlaceSelection(response.result);
+}
+
+async function autocompleteWithNominatim(input: string, country: string): Promise<PlacePrediction[]> {
+  const url = new URL("https://nominatim.openstreetmap.org/search");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("limit", "5");
+  url.searchParams.set("q", input);
+
+  const normalizedCountry = normalizeCountry(country);
+  if (normalizedCountry) {
+    url.searchParams.set("countrycodes", normalizedCountry);
+  }
+
+  const response = await fetch(url, { headers: NOMINATIM_HEADERS });
+  if (!response.ok) {
+    throw new Error(`OpenStreetMap search failed with status ${response.status}.`);
+  }
+
+  const results = (await response.json()) as NominatimSearchResult[];
+  return results
+    .map((item) => {
+      const prefix = osmTypePrefix(item.osm_type);
+      const placeId = prefix && item.osm_id ? `osm:${prefix}${item.osm_id}` : "";
+      const description = item.display_name ?? "";
+      const parts = description.split(",").map((part) => part.trim()).filter(Boolean);
+      const mainText = item.name || parts[0] || description;
+      const secondaryText = parts.slice(1).join(", ");
+      return { placeId, description, mainText, secondaryText };
+    })
+    .filter((prediction) => prediction.placeId && prediction.description);
+}
+
+async function getPlaceDetailsWithNominatim(placeId: string): Promise<GooglePlaceSelection> {
+  const osmId = placeId.replace(/^osm:/, "");
+  const url = new URL("https://nominatim.openstreetmap.org/lookup");
+  url.searchParams.set("format", "jsonv2");
+  url.searchParams.set("addressdetails", "1");
+  url.searchParams.set("osm_ids", osmId);
+
+  const response = await fetch(url, { headers: NOMINATIM_HEADERS });
+  if (!response.ok) {
+    throw new Error(`OpenStreetMap lookup failed with status ${response.status}.`);
+  }
+
+  const results = (await response.json()) as NominatimSearchResult[];
+  const item = results[0];
+  if (!item) {
+    throw new Error("Place details were not found.");
+  }
+
+  const addr = item.address ?? {};
+  const formattedAddress = item.display_name ?? "";
+  const name = item.name || addr.amenity || addr.building || "";
+  const street = [addr.house_number, addr.road].filter(Boolean).join(" ");
+  const addressLine = street || name || formattedAddress.split(",")[0]?.trim() || formattedAddress;
+  const city = addr.city || addr.town || addr.village || addr.suburb || addr.county || "";
+  const state = addr.state || "";
+  const postalCode = addr.postcode || "";
+  const latitude = item.lat ? Number(item.lat) : null;
+  const longitude = item.lon ? Number(item.lon) : null;
+
+  return {
+    name,
+    formattedAddress,
+    addressLine,
+    city,
+    state,
+    postalCode,
+    latitude: Number.isFinite(latitude) ? latitude : null,
+    longitude: Number.isFinite(longitude) ? longitude : null,
+    placeId,
+  };
+}
+
+function osmTypePrefix(osmType: NominatimSearchResult["osm_type"]): string {
+  switch (osmType) {
+    case "node":
+      return "N";
+    case "way":
+      return "W";
+    case "relation":
+      return "R";
+    default:
+      return "";
+  }
 }
 
 function getGoogleMapsApiKey(): string {
